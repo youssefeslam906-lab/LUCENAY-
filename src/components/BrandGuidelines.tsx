@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, Copy, Download, FileCode2, Image as ImageIcon } from 'lucide-react';
+import { Check, Download, FileCode2, Image as ImageIcon } from 'lucide-react';
 import { COPY } from '../data/brandPresets';
 import { BrandPalette, Language, LogoConfig } from '../types/brand';
 import {
@@ -23,6 +23,7 @@ export const BrandGuidelines: React.FC<BrandGuidelinesProps> = ({
   const [copiedHex, setCopiedHex] = useState<string | null>(null);
   const [copiedSvg, setCopiedSvg] = useState(false);
   const [exportingPng, setExportingPng] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const t = COPY[lang];
   const isAr = lang === 'ar';
@@ -66,9 +67,16 @@ export const BrandGuidelines: React.FC<BrandGuidelinesProps> = ({
   };
 
   const handlePngExport = async (mode: 'solid' | 'transparent') => {
+    setExportError(null);
     setExportingPng(mode);
     try {
       await triggerPngDownload(config, palette, mode === 'solid');
+    } catch {
+      setExportError(
+        isAr
+          ? 'تعذر تصدير صورة PNG في هذا المتصفح. يمكنك تحميل ملف SVG بدلاً منه.'
+          : 'Could not render PNG in this browser. Try downloading the SVG vector file.'
+      );
     } finally {
       setExportingPng(null);
     }
@@ -209,6 +217,12 @@ export const BrandGuidelines: React.FC<BrandGuidelinesProps> = ({
               )}
               <span>{copiedSvg ? t.copiedSvg : t.copySvg}</span>
             </button>
+
+            {exportError && (
+              <p role="alert" className="text-xs text-amber-300">
+                {exportError}
+              </p>
+            )}
           </div>
         </div>
 

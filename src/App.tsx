@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeftRight, Download, Eye, Grid3X3, Moon, RotateCcw, Sun } from 'lucide-react';
 import { BrandGuidelines } from './components/BrandGuidelines';
 import { BrandMockups } from './components/BrandMockups';
@@ -22,6 +22,9 @@ import { BrandPalette, Language, LogoConfig, SurfacePolarity } from './types/bra
 
 type ColorChannel = 'customBg' | 'customFg' | 'customAccent' | 'customMuted';
 
+const STORAGE_CONFIG_KEY = 'lucenay_studio_config_v1';
+const STORAGE_LANG_KEY = 'lucenay_studio_lang_v1';
+
 const DEFAULT_CONFIG: LogoConfig = {
   concept: 'aperture',
   lockup: 'horizontal',
@@ -40,10 +43,57 @@ const DEFAULT_CONFIG: LogoConfig = {
   tagline: '(see beyond create impact)',
 };
 
+function loadInitialConfig(): LogoConfig {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_CONFIG_KEY);
+    if (!raw) return DEFAULT_CONFIG;
+    const parsed = JSON.parse(raw) as Partial<LogoConfig>;
+    const validConcept = LOGO_CONCEPTS.some((c) => c.id === parsed.concept)
+      ? parsed.concept!
+      : DEFAULT_CONFIG.concept;
+    const validLockup = LOCKUP_OPTIONS.some((l) => l.id === parsed.lockup)
+      ? parsed.lockup!
+      : DEFAULT_CONFIG.lockup;
+    return {
+      ...DEFAULT_CONFIG,
+      ...parsed,
+      concept: validConcept,
+      lockup: validLockup,
+    };
+  } catch {
+    return DEFAULT_CONFIG;
+  }
+}
+
+function loadInitialLang(): Language {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_LANG_KEY);
+    return raw === 'ar' || raw === 'en' ? raw : 'en';
+  } catch {
+    return 'en';
+  }
+}
+
 export default function App() {
-  const [config, setConfig] = useState<LogoConfig>(DEFAULT_CONFIG);
-  const [lang, setLang] = useState<Language>('en');
+  const [config, setConfig] = useState<LogoConfig>(loadInitialConfig);
+  const [lang, setLang] = useState<Language>(loadInitialLang);
   const [activeChannel, setActiveChannel] = useState<ColorChannel>('customAccent');
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_CONFIG_KEY, JSON.stringify(config));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [config]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_LANG_KEY, lang);
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [lang]);
 
   const t = COPY[lang];
   const isAr = lang === 'ar';
@@ -157,7 +207,11 @@ export default function App() {
 
               <button
                 type="button"
-                onClick={() => triggerPngDownload(config, activePalette, true)}
+                onClick={() => {
+                  triggerPngDownload(config, activePalette, true).catch(() => {
+                    triggerSvgDownload(config, activePalette, true);
+                  });
+                }}
                 className="inline-flex items-center gap-2 rounded-lg border border-black/15 bg-white px-4 py-2 text-xs font-semibold text-[#0C0C0E] transition-colors duration-150 hover:bg-[#ECEAE4] whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Download className="h-3.5 w-3.5" aria-hidden="true" />
