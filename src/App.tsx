@@ -43,22 +43,109 @@ const DEFAULT_CONFIG: LogoConfig = {
   tagline: '(see beyond create impact)',
 };
 
+const isHex6 = (val: unknown): val is string =>
+  typeof val === 'string' && /^#[0-9A-Fa-f]{6}$/.test(val);
+
+function HexInput({
+  value,
+  ariaLabel,
+  onCommit,
+}: {
+  value: string;
+  ariaLabel: string;
+  onCommit: (hex: string) => void;
+}) {
+  const [draft, setDraft] = useState(value);
+
+  useEffect(() => {
+    setDraft(value);
+  }, [value]);
+
+  return (
+    <input
+      dir="ltr"
+      type="text"
+      maxLength={7}
+      value={draft}
+      onChange={(e) => {
+        const raw = e.target.value;
+        setDraft(raw);
+        const trimmed = raw.trim();
+        const normalized = trimmed.startsWith('#') ? trimmed : `#${trimmed}`;
+        if (isHex6(normalized)) {
+          onCommit(normalized);
+        }
+      }}
+      onBlur={() => {
+        const trimmed = draft.trim();
+        const normalized = trimmed.startsWith('#') ? trimmed : `#${trimmed}`;
+        if (isHex6(normalized)) {
+          onCommit(normalized);
+          setDraft(normalized);
+        } else {
+          setDraft(value);
+        }
+      }}
+      aria-label={ariaLabel}
+      className="font-mono-spec mt-2 w-full rounded-md border border-black/10 bg-white px-2 py-1 text-[11px] text-[#0C0C0E] focus:border-[#0C0C0E] focus:outline-none"
+    />
+  );
+}
+
 function loadInitialConfig(): LogoConfig {
   try {
     const raw = window.localStorage.getItem(STORAGE_CONFIG_KEY);
     if (!raw) return DEFAULT_CONFIG;
-    const parsed = JSON.parse(raw) as Partial<LogoConfig>;
+    const parsed = JSON.parse(raw) as Partial<LogoConfig> | null;
+    if (!parsed || typeof parsed !== 'object') return DEFAULT_CONFIG;
     const validConcept = LOGO_CONCEPTS.some((c) => c.id === parsed.concept)
       ? parsed.concept!
       : DEFAULT_CONFIG.concept;
     const validLockup = LOCKUP_OPTIONS.some((l) => l.id === parsed.lockup)
       ? parsed.lockup!
       : DEFAULT_CONFIG.lockup;
+    const validPalette = BRAND_PALETTES.some((p) => p.id === parsed.paletteId)
+      ? parsed.paletteId!
+      : DEFAULT_CONFIG.paletteId;
     return {
-      ...DEFAULT_CONFIG,
-      ...parsed,
       concept: validConcept,
       lockup: validLockup,
+      paletteId: validPalette,
+      polarity: parsed.polarity === 'light' ? 'light' : 'dark',
+      useCustomColors: Boolean(parsed.useCustomColors),
+      customBg: isHex6(parsed.customBg) ? parsed.customBg : DEFAULT_CONFIG.customBg,
+      customFg: isHex6(parsed.customFg) ? parsed.customFg : DEFAULT_CONFIG.customFg,
+      customAccent: isHex6(parsed.customAccent)
+        ? parsed.customAccent
+        : DEFAULT_CONFIG.customAccent,
+      customMuted: isHex6(parsed.customMuted)
+        ? parsed.customMuted
+        : DEFAULT_CONFIG.customMuted,
+      letterSpacing:
+        typeof parsed.letterSpacing === 'number' &&
+        parsed.letterSpacing >= 6 &&
+        parsed.letterSpacing <= 24
+          ? parsed.letterSpacing
+          : DEFAULT_CONFIG.letterSpacing,
+      markScale:
+        typeof parsed.markScale === 'number' &&
+        parsed.markScale >= 0.85 &&
+        parsed.markScale <= 1.15
+          ? parsed.markScale
+          : DEFAULT_CONFIG.markScale,
+      showGrid: Boolean(parsed.showGrid),
+      brandName:
+        typeof parsed.brandName === 'string'
+          ? parsed.brandName
+          : DEFAULT_CONFIG.brandName,
+      descriptor:
+        typeof parsed.descriptor === 'string'
+          ? parsed.descriptor
+          : DEFAULT_CONFIG.descriptor,
+      tagline:
+        typeof parsed.tagline === 'string'
+          ? parsed.tagline
+          : DEFAULT_CONFIG.tagline,
     };
   } catch {
     return DEFAULT_CONFIG;
@@ -546,30 +633,10 @@ export default function App() {
                             className="h-6 w-7 shrink-0 cursor-pointer rounded border-0 bg-transparent p-0"
                           />
                         </div>
-                        <input
-                          dir="ltr"
-                          type="text"
-                          maxLength={7}
-                          defaultValue={safePickerHex}
-                          key={`${item.key}-${safePickerHex}`}
-                          onBlur={(e) => {
-                            const raw = e.target.value.trim();
-                            const normalized = raw.startsWith('#') ? raw : `#${raw}`;
-                            if (/^#[0-9A-Fa-f]{6}$/.test(normalized)) {
-                              handleColorChannelChange(item.key, normalized);
-                            } else {
-                              e.target.value = safePickerHex;
-                            }
-                          }}
-                          onChange={(e) => {
-                            const raw = e.target.value.trim();
-                            const normalized = raw.startsWith('#') ? raw : `#${raw}`;
-                            if (/^#[0-9A-Fa-f]{6}$/.test(normalized)) {
-                              handleColorChannelChange(item.key, normalized);
-                            }
-                          }}
-                          aria-label={`${item.label} hex`}
-                          className="font-mono-spec mt-2 w-full rounded-md border border-black/10 bg-white px-2 py-1 text-[11px] text-[#0C0C0E] focus:border-[#0C0C0E] focus:outline-none"
+                        <HexInput
+                          value={safePickerHex}
+                          ariaLabel={`${item.label} hex`}
+                          onCommit={(hex) => handleColorChannelChange(item.key, hex)}
                         />
                       </div>
                     );

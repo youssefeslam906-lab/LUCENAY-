@@ -9,6 +9,7 @@ interface LucenayLogoProps {
 }
 
 export function isLightHex(hex: string): boolean {
+  if (typeof hex !== 'string') return false;
   const clean = hex.replace('#', '');
   if (clean.length !== 6) return false;
   const r = parseInt(clean.slice(0, 2), 16);
@@ -559,7 +560,10 @@ export async function triggerPngDownload(
   if (!vectorOnly) return;
 
   if (document.fonts && document.fonts.ready) {
-    await document.fonts.ready;
+    await Promise.race([
+      document.fonts.ready,
+      new Promise<void>((resolve) => setTimeout(resolve, 1200)),
+    ]);
   }
 
   const { serialized, vbW, vbH } = vectorOnly;
@@ -575,21 +579,18 @@ export async function triggerPngDownload(
 
   const img = new Image();
   const svgDoc = `<?xml version="1.0" encoding="UTF-8"?>\n${serialized}`;
-  const svgBlob = new Blob([svgDoc], { type: 'image/svg+xml;charset=utf-8' });
-  const url = URL.createObjectURL(svgBlob);
+  const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgDoc)}`;
 
   await new Promise<void>((resolve, reject) => {
     img.onload = () => {
       ctx.clearRect(0, 0, targetWidth, targetHeight);
       ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
-      URL.revokeObjectURL(url);
       resolve();
     };
     img.onerror = (err) => {
-      URL.revokeObjectURL(url);
       reject(err);
     };
-    img.src = url;
+    img.src = dataUrl;
   });
 
   // Render crisp loaded Google Fonts directly onto the 2400px canvas

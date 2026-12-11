@@ -5,6 +5,7 @@ import './index.css';
 
 interface ErrorBoundaryState {
   hasError: boolean;
+  message: string;
 }
 
 class ErrorBoundary extends React.Component<
@@ -13,12 +14,22 @@ class ErrorBoundary extends React.Component<
 > {
   constructor(props: { children: React.ReactNode }) {
     super(props);
-    this.state = { hasError: false };
+    this.state = { hasError: false, message: '' };
   }
 
-  static getDerivedStateFromError(): ErrorBoundaryState {
-    return { hasError: true };
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return { hasError: true, message: error?.message || 'Unexpected rendering error' };
   }
+
+  handleResetAndReload = () => {
+    try {
+      window.localStorage.removeItem('lucenay_studio_config_v1');
+      window.localStorage.removeItem('lucenay_studio_lang_v1');
+    } catch {
+      // ignore
+    }
+    window.location.reload();
+  };
 
   render() {
     if (this.state.hasError) {
@@ -27,15 +38,15 @@ class ErrorBoundary extends React.Component<
           <h1 className="font-display text-2xl font-bold tracking-tight">
             LUCENAY Studio
           </h1>
-          <p className="mt-2 text-sm text-[#52525B]">
-            Something interrupted rendering. Reload to restore the studio.
+          <p className="mt-2 max-w-md text-sm text-[#52525B]">
+            {this.state.message}
           </p>
           <button
             type="button"
-            onClick={() => window.location.reload()}
+            onClick={this.handleResetAndReload}
             className="mt-5 rounded-lg bg-[#0C0C0E] px-4 py-2 text-xs font-semibold text-white cursor-pointer"
           >
-            Reload Studio
+            Reset &amp; Reload Studio
           </button>
         </div>
       );
