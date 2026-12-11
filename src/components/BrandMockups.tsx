@@ -1,6 +1,6 @@
 import React from 'react';
 import { BrandPalette, Language, LogoConfig } from '../types/brand';
-import { LucenayLogo, renderMarkPaths, resolveColors } from './LucenayLogo';
+import { isLightHex, LucenayLogo, renderMarkPaths, resolveColors } from './LucenayLogo';
 
 interface BrandMockupsProps {
   config: LogoConfig;
@@ -14,13 +14,15 @@ export const BrandMockups: React.FC<BrandMockupsProps> = ({ config, palette, lan
   const darkColors = config.useCustomColors
     ? activeColors
     : resolveColors(palette, 'dark');
+  const invertedBgIsLight = isLightHex(activeColors.fg);
   const lightColors = config.useCustomColors
     ? {
         ...activeColors,
         bg: activeColors.fg,
         surface: activeColors.fg,
         fg: activeColors.bg,
-        rule: 'rgba(128,128,128,0.25)',
+        muted: invertedBgIsLight ? '#52525B' : '#A1A1AA',
+        rule: invertedBgIsLight ? 'rgba(10,10,12,0.14)' : 'rgba(255,255,255,0.18)',
       }
     : resolveColors(palette, 'light');
   const brandText = config.brandName.trim() || 'LUCENAY';
@@ -75,6 +77,7 @@ export const BrandMockups: React.FC<BrandMockupsProps> = ({ config, palette, lan
                         lockup: 'horizontal',
                         customBg: lightColors.bg,
                         customFg: lightColors.fg,
+                        customMuted: lightColors.muted,
                         showGrid: false,
                       }
                     : { ...config, lockup: 'horizontal', polarity: 'light', showGrid: false }

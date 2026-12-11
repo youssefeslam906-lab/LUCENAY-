@@ -183,7 +183,7 @@ export function renderMarkPaths(
 function getViewBox(lockup: LockupVariant): string {
   switch (lockup) {
     case 'horizontal':
-      return '0 0 600 180';
+      return '0 0 660 180';
     case 'stacked':
       return '0 0 480 280';
     case 'editorial':
@@ -234,16 +234,16 @@ export const LucenayLogo: React.FC<LucenayLogoProps> = ({
 
       {/* Optional Architectural Construction Grid */}
       {config.showGrid && (
-        <g opacity="0.9">
+        <g opacity="0.9" data-export-exclude="true">
           {config.lockup === 'horizontal' && (
             <>
               <line x1="36" y1="0" x2="36" y2="180" stroke={colors.grid} strokeWidth="1" strokeDasharray="3 3" />
               <line x1="132" y1="0" x2="132" y2="180" stroke={colors.grid} strokeWidth="1" strokeDasharray="3 3" />
               <line x1="176" y1="0" x2="176" y2="180" stroke={colors.grid} strokeWidth="1" strokeDasharray="3 3" />
-              <line x1="564" y1="0" x2="564" y2="180" stroke={colors.grid} strokeWidth="1" strokeDasharray="3 3" />
-              <line x1="0" y1="42" x2="600" y2="42" stroke={colors.grid} strokeWidth="1" strokeDasharray="3 3" />
-              <line x1="0" y1="90" x2="600" y2="90" stroke={colors.accent} strokeOpacity="0.35" strokeWidth="1" />
-              <line x1="0" y1="138" x2="600" y2="138" stroke={colors.grid} strokeWidth="1" strokeDasharray="3 3" />
+              <line x1="624" y1="0" x2="624" y2="180" stroke={colors.grid} strokeWidth="1" strokeDasharray="3 3" />
+              <line x1="0" y1="42" x2="660" y2="42" stroke={colors.grid} strokeWidth="1" strokeDasharray="3 3" />
+              <line x1="0" y1="90" x2="660" y2="90" stroke={colors.accent} strokeOpacity="0.35" strokeWidth="1" />
+              <line x1="0" y1="138" x2="660" y2="138" stroke={colors.grid} strokeWidth="1" strokeDasharray="3 3" />
               <rect x="36" y="42" width="96" height="96" fill="none" stroke={colors.accent} strokeOpacity="0.3" strokeWidth="1" />
               <circle cx="84" cy="90" r="48" fill="none" stroke={colors.grid} strokeWidth="1" strokeDasharray="2 2" />
             </>
@@ -437,21 +437,19 @@ export const LucenayLogo: React.FC<LucenayLogoProps> = ({
   );
 };
 
-/**
- * Produces a clean, standalone SVG document string suitable for vector editors & web.
- */
-export function buildStandaloneSvgString(
+function cloneCleanSvgElement(
   config: LogoConfig,
   palette: BrandPalette,
-  withBackground: boolean
-): string {
+  withBackground: boolean,
+  stripTextNodes = false
+): { serialized: string; vbW: number; vbH: number } | null {
   const colors = resolveColors(palette, config.polarity, config);
   const viewBox = getViewBox(config.lockup);
   const [, , vbW, vbH] = viewBox.split(' ').map(Number);
 
   const svgElement = document.getElementById('lucenay-primary-stage-svg');
   if (!svgElement) {
-    return '';
+    return null;
   }
 
   const clone = svgElement.cloneNode(true) as SVGSVGElement;
@@ -459,6 +457,12 @@ export function buildStandaloneSvgString(
   clone.removeAttribute('class');
   clone.setAttribute('width', String(vbW));
   clone.setAttribute('height', String(vbH));
+
+  clone.querySelectorAll('[data-export-exclude="true"]').forEach((node) => node.remove());
+
+  if (stripTextNodes) {
+    clone.querySelectorAll('text').forEach((node) => node.remove());
+  }
 
   if (withBackground) {
     const bgRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
@@ -471,8 +475,24 @@ export function buildStandaloneSvgString(
   }
 
   const serializer = new XMLSerializer();
-  const serialized = serializer.serializeToString(clone);
-  return `<?xml version="1.0" encoding="UTF-8"?>\n${serialized}`;
+  return {
+    serialized: serializer.serializeToString(clone),
+    vbW,
+    vbH,
+  };
+}
+
+/**
+ * Produces a clean, standalone SVG document string suitable for vector editors & web.
+ */
+export function buildStandaloneSvgString(
+  config: LogoConfig,
+  palette: BrandPalette,
+  withBackground: boolean
+): string {
+  const result = cloneCleanSvgElement(config, palette, withBackground, false);
+  if (!result) return '';
+  return `<?xml version="1.0" encoding="UTF-8"?>\n${result.serialized}`;
 }
 
 export function triggerSvgDownload(
@@ -490,7 +510,44 @@ export function triggerSvgDownload(
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function measureTrackedWidth(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  trackingPx: number
+): number {
+  if (!text.length) return 0;
+  let total = 0;
+  for (let i = 0; i < text.length; i++) {
+    total += ctx.measureText(text[i]).width;
+    if (i < text.length - 1) total += trackingPx;
+  }
+  return total;
+}
+
+function drawTrackedText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  trackingPx: number,
+  align: 'left' | 'center' | 'right' = 'left'
+): number {
+  const totalWidth = measureTrackedWidth(ctx, text, trackingPx);
+  let cursorX = x;
+  if (align === 'center') cursorX = x - totalWidth / 2;
+  if (align === 'right') cursorX = x - totalWidth;
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    ctx.fillText(ch, cursorX, y);
+    cursorX += ctx.measureText(ch).width + trackingPx;
+  }
+  return totalWidth;
 }
 
 export async function triggerPngDownload(
@@ -498,17 +555,17 @@ export async function triggerPngDownload(
   palette: BrandPalette,
   withBackground: boolean
 ) {
-  const svgContent = buildStandaloneSvgString(config, palette, withBackground);
-  if (!svgContent) return;
+  const vectorOnly = cloneCleanSvgElement(config, palette, withBackground, true);
+  if (!vectorOnly) return;
 
   if (document.fonts && document.fonts.ready) {
     await document.fonts.ready;
   }
 
-  const viewBox = getViewBox(config.lockup);
-  const [, , vbW, vbH] = viewBox.split(' ').map(Number);
+  const { serialized, vbW, vbH } = vectorOnly;
   const targetWidth = 2400;
-  const targetHeight = Math.round((vbH / vbW) * targetWidth);
+  const scale = targetWidth / vbW;
+  const targetHeight = Math.round(vbH * scale);
 
   const canvas = document.createElement('canvas');
   canvas.width = targetWidth;
@@ -517,7 +574,8 @@ export async function triggerPngDownload(
   if (!ctx) return;
 
   const img = new Image();
-  const svgBlob = new Blob([svgContent], { type: 'image/svg+xml;charset=utf-8' });
+  const svgDoc = `<?xml version="1.0" encoding="UTF-8"?>\n${serialized}`;
+  const svgBlob = new Blob([svgDoc], { type: 'image/svg+xml;charset=utf-8' });
   const url = URL.createObjectURL(svgBlob);
 
   await new Promise<void>((resolve, reject) => {
@@ -534,17 +592,93 @@ export async function triggerPngDownload(
     img.src = url;
   });
 
-  canvas.toBlob((pngBlob) => {
-    if (!pngBlob) return;
-    const pngUrl = URL.createObjectURL(pngBlob);
-    const link = document.createElement('a');
-    link.href = pngUrl;
-    link.download = `lucenay-${config.concept}-${config.lockup}-${
-      withBackground ? config.polarity : 'transparent'
-    }-2400px.png`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(pngUrl);
-  }, 'image/png');
+  // Render crisp loaded Google Fonts directly onto the 2400px canvas
+  const colors = resolveColors(palette, config.polarity, config);
+  const brandText = config.brandName.trim() || 'LUCENAY';
+  const descriptorText = config.descriptor.trim() || '{agency}';
+  const taglineText = config.tagline.trim() || '(see beyond create impact)';
+
+  ctx.save();
+  ctx.scale(scale, scale);
+
+  if (config.lockup === 'horizontal') {
+    ctx.font = '700 46px "Outfit", "Plus Jakarta Sans", sans-serif';
+    ctx.fillStyle = colors.fg;
+    const brandW = drawTrackedText(
+      ctx,
+      brandText,
+      178,
+      95,
+      (config.letterSpacing / 100) * 46,
+      'left'
+    );
+
+    ctx.font = '500 16px "JetBrains Mono", monospace';
+    ctx.fillStyle = colors.accent;
+    drawTrackedText(ctx, descriptorText, 178 + brandW + 14, 91, 0.06 * 16, 'left');
+
+    ctx.font = '500 14.5px "Plus Jakarta Sans", "Outfit", sans-serif';
+    ctx.fillStyle = colors.muted;
+    drawTrackedText(ctx, taglineText, 180, 128, 0.2 * 14.5, 'left');
+  } else if (config.lockup === 'stacked') {
+    ctx.font = '700 46px "Outfit", "Plus Jakarta Sans", sans-serif';
+    ctx.fillStyle = colors.fg;
+    drawTrackedText(
+      ctx,
+      brandText,
+      240,
+      176,
+      (config.letterSpacing / 100 + 0.04) * 46,
+      'center'
+    );
+
+    ctx.font = '500 14px "JetBrains Mono", monospace';
+    ctx.fillStyle = colors.accent;
+    drawTrackedText(ctx, descriptorText, 240, 210, 0.1 * 14, 'center');
+
+    ctx.font = '500 13.5px "Plus Jakarta Sans", "Outfit", sans-serif';
+    ctx.fillStyle = colors.muted;
+    drawTrackedText(ctx, taglineText, 240, 246, 0.2 * 13.5, 'center');
+  } else if (config.lockup === 'editorial') {
+    ctx.font = '700 50px "Outfit", "Plus Jakarta Sans", sans-serif';
+    ctx.fillStyle = colors.fg;
+    drawTrackedText(
+      ctx,
+      brandText,
+      132,
+      89,
+      (config.letterSpacing / 100) * 50,
+      'left'
+    );
+
+    ctx.font = '500 16px "JetBrains Mono", monospace';
+    ctx.fillStyle = colors.accent;
+    drawTrackedText(ctx, descriptorText, 644, 84, 0.08 * 16, 'right');
+
+    ctx.font = '500 14.5px "Plus Jakarta Sans", "Outfit", sans-serif';
+    ctx.fillStyle = colors.muted;
+    drawTrackedText(ctx, taglineText, 36, 156, 0.24 * 14.5, 'left');
+  }
+
+  ctx.restore();
+
+  await new Promise<void>((resolve) => {
+    canvas.toBlob((pngBlob) => {
+      if (!pngBlob) {
+        resolve();
+        return;
+      }
+      const pngUrl = URL.createObjectURL(pngBlob);
+      const link = document.createElement('a');
+      link.href = pngUrl;
+      link.download = `lucenay-${config.concept}-${config.lockup}-${
+        withBackground ? config.polarity : 'transparent'
+      }-2400px.png`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(pngUrl), 1000);
+      resolve();
+    }, 'image/png');
+  });
 }

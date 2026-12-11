@@ -461,6 +461,9 @@ export default function App() {
                     ] as const
                   ).map((item) => {
                     const isActiveChannel = activeChannel === item.key;
+                    const safePickerHex = /^#[0-9A-Fa-f]{6}$/.test(item.value)
+                      ? item.value
+                      : '#000000';
                     return (
                       <div
                         key={item.key}
@@ -481,7 +484,7 @@ export default function App() {
                           <input
                             id={`picker-${item.key}`}
                             type="color"
-                            value={item.value}
+                            value={safePickerHex}
                             onChange={(e) =>
                               handleColorChannelChange(item.key, e.target.value)
                             }
@@ -492,11 +495,23 @@ export default function App() {
                         <input
                           dir="ltr"
                           type="text"
-                          value={item.value}
+                          maxLength={7}
+                          defaultValue={safePickerHex}
+                          key={`${item.key}-${safePickerHex}`}
+                          onBlur={(e) => {
+                            const raw = e.target.value.trim();
+                            const normalized = raw.startsWith('#') ? raw : `#${raw}`;
+                            if (/^#[0-9A-Fa-f]{6}$/.test(normalized)) {
+                              handleColorChannelChange(item.key, normalized);
+                            } else {
+                              e.target.value = safePickerHex;
+                            }
+                          }}
                           onChange={(e) => {
-                            const val = e.target.value;
-                            if (/^#[0-9A-Fa-f]{0,6}$/.test(val)) {
-                              handleColorChannelChange(item.key, val);
+                            const raw = e.target.value.trim();
+                            const normalized = raw.startsWith('#') ? raw : `#${raw}`;
+                            if (/^#[0-9A-Fa-f]{6}$/.test(normalized)) {
+                              handleColorChannelChange(item.key, normalized);
                             }
                           }}
                           aria-label={`${item.label} hex`}
