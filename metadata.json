@@ -1,0 +1,6 @@
+{
+  "name": "LUCENAY Brand Identity Studio",
+  "description": "Professional logo showcase, interactive brand customizer, and vector export studio for LUCENAY {agency} (see beyond create impact).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
